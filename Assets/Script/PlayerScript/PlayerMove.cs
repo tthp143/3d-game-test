@@ -1,18 +1,18 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
-// [เพิ่มจาก Lab 02]
-// ใช้สำหรับโหลด Scene ใหม่
 
 public class PlayerMove : MonoBehaviour
 {
+    // 🔥 รองรับ 2 แบบ
+    public TrapBlockActive trapShow; // Zone ที่ทำให้ block โผล่
+    public TrapBlockHide trapHide;   // Zone ที่ทำให้ block หาย
+    
+
     public float speed = 5f;
     public float sprintMultiplier = 1.8f;
     public float jumpForce = 5f;
-
     public float fallOfMap = -20f;
-    // [เพิ่มจาก Lab 02]
-    // ค่าความสูงแกน Y ที่ถือว่า Player ตก Map
 
     Rigidbody rb;
 
@@ -22,21 +22,22 @@ public class PlayerMove : MonoBehaviour
     void Start()
     {
         rb = GetComponent<Rigidbody>();
+
+        if (rb == null)
+        {
+            Debug.LogError("Player ไม่มี Rigidbody!");
+        }
     }
 
     void Update()
     {
-        // ------------------------------
-        // ตรวจสอบการตก Map
-        // ------------------------------
+        // 🔻 ตกแมพ → รีเซ็ตฉาก
         if (transform.position.y < fallOfMap)
         {
             SceneManager.LoadScene(SceneManager.GetActiveScene().name);
-            // [เพิ่มจาก Lab 02]
-            // โหลด Scene ปัจจุบันใหม่
         }
 
-        // อ่านคำสั่งกระโดด
+        // 🔼 กดกระโดด
         if (Keyboard.current.spaceKey.wasPressedThisFrame)
         {
             jumpQueued = true;
@@ -45,6 +46,7 @@ public class PlayerMove : MonoBehaviour
 
     void FixedUpdate()
     {
+        // ------------------ Movement ------------------
         Vector2 dir = Vector2.zero;
 
         if (Keyboard.current.aKey.isPressed) dir.x -= 1;
@@ -58,19 +60,31 @@ public class PlayerMove : MonoBehaviour
 
         Vector3 move = new Vector3(dir.x, 0f, dir.y).normalized;
 
-        rb.MovePosition(
-            rb.position + move * currentSpeed * Time.fixedDeltaTime
-        );
+        rb.MovePosition(rb.position + move * currentSpeed * Time.fixedDeltaTime);
 
+        // ------------------ Jump ------------------
         if (jumpQueued && isGrounded)
         {
             rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
             isGrounded = false;
-        }
 
-        jumpQueued = false;
+            // 🟢 เรียก zone ที่ทำให้ block โผล่
+            if (trapShow != null)
+            {
+                trapShow.TryActivate();
+            }
+
+            // 🔴 เรียก zone ที่ทำให้ block หาย
+            if (trapHide != null)
+            {
+                trapHide.TryActivate();
+            }
+
+            jumpQueued = false;
+        }
     }
 
+    // ------------------ Ground Check ------------------
     void OnCollisionEnter(Collision collision)
     {
         if (collision.gameObject.CompareTag("Ground"))
